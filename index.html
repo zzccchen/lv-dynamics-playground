@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>捕食者与猎物模型 (Lotka-Volterra) 交互式演示</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        input[type="range"] {
+            accent-color: #10b981;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen text-slate-800">
+
+    <div class="max-w-7xl mx-auto px-4 py-8 lg:py-12">
+        <!-- 头部标题 -->
+        <header class="mb-10 text-center">
+            <h1 class="text-4xl font-extrabold text-slate-900 mb-4 tracking-tight">Lotka-Volterra 捕食者与猎物模型</h1>
+            <p class="text-lg text-slate-600 max-w-2xl mx-auto">探索生态系统中物种互动的数学演变规律。调整参数即时观察种群动态的变化。</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+            <!-- 左侧控制面板 -->
+            <aside class="lg:col-span-4 space-y-6">
+                <!-- 参数控制卡片 -->
+                <div class="glass-card rounded-3xl p-6 shadow-xl shadow-slate-200/50">
+                    <h2 class="text-xl font-bold mb-6 flex items-center">
+                        <span class="w-2 h-6 bg-emerald-500 rounded-full mr-3"></span>
+                        模型参数控制
+                    </h2>
+
+                    <div class="space-y-6">
+                        <!-- Alpha -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-semibold text-slate-700">猎物出生率 (α)</label>
+                                <span id="alpha-val"
+                                    class="text-xs font-mono bg-emerald-100 text-emerald-700 px-2 py-1 rounded">1.1</span>
+                            </div>
+                            <input type="range" id="alpha" min="0" max="3" step="0.1" value="1.1"
+                                class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+                        </div>
+
+                        <!-- Beta -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-semibold text-slate-700">捕食效率 (β)</label>
+                                <span id="beta-val"
+                                    class="text-xs font-mono bg-emerald-100 text-emerald-700 px-2 py-1 rounded">0.4</span>
+                            </div>
+                            <input type="range" id="beta" min="0" max="2" step="0.05" value="0.4"
+                                class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+                        </div>
+
+                        <!-- Delta -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-semibold text-slate-700">繁殖效率 (δ)</label>
+                                <span id="delta-val"
+                                    class="text-xs font-mono bg-rose-100 text-rose-700 px-2 py-1 rounded">0.1</span>
+                            </div>
+                            <input type="range" id="delta" min="0" max="1" step="0.01" value="0.1"
+                                class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+                        </div>
+
+                        <!-- Gamma -->
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center">
+                                <label class="text-sm font-semibold text-slate-700">捕食者死亡率 (γ)</label>
+                                <span id="gamma-val"
+                                    class="text-xs font-mono bg-rose-100 text-rose-700 px-2 py-1 rounded">0.4</span>
+                            </div>
+                            <input type="range" id="gamma" min="0" max="2" step="0.05" value="0.4"
+                                class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+                        </div>
+
+                        <hr class="border-slate-100">
+
+                        <!-- Initial Populations -->
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="space-y-2">
+                                <label class="text-xs font-bold text-slate-500 uppercase">初始猎物 (x₀)</label>
+                                <input type="number" id="init-x" value="10"
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 outline-none text-sm transition-all">
+                            </div>
+                            <div class="space-y-2">
+                                <label class="text-xs font-bold text-slate-500 uppercase">初始捕食者 (y₀)</label>
+                                <input type="number" id="init-y" value="5"
+                                    class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none text-sm transition-all">
+                            </div>
+                        </div>
+
+                        <!-- 按钮组 -->
+                        <div class="flex gap-3 pt-4">
+                            <button id="btn-toggle"
+                                class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-4 rounded-xl transition-all shadow-lg active:scale-95">
+                                暂停
+                            </button>
+                            <button id="btn-reset"
+                                class="flex-none bg-white hover:bg-slate-50 text-slate-700 font-bold py-3 px-6 border border-slate-200 rounded-xl transition-all shadow-sm active:scale-95">
+                                重置
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 知识说明卡片 -->
+                <div class="glass-card rounded-3xl p-6 border-l-4 border-l-slate-900">
+                    <h3 class="font-bold text-slate-900 mb-3 text-lg">数学模型</h3>
+                    <div class="space-y-4 text-sm text-slate-600 leading-relaxed">
+                        <p class="font-mono bg-slate-50 p-3 rounded-lg border border-slate-100 italic">
+                            dx/dt = αx - βxy <br>
+                            dy/dt = δxy - γy
+                        </p>
+                        <p>该模型由 Alfred J. Lotka 和 Vito Volterra 分别提出，描述了捕食者与猎物在自然界的互动。猎物由于捕食压力减少，而捕食者由于猎物丰富而增加，形成周期性循环。
+                        </p>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- 右侧可视化区 -->
+            <main class="lg:col-span-8 space-y-8">
+                <!-- 图表 A: 时间序列 -->
+                <div class="glass-card rounded-3xl p-6 shadow-xl shadow-slate-200/40">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold flex items-center">
+                            <span class="w-2 h-6 bg-blue-500 rounded-full mr-3"></span>
+                            种群时间序列分布
+                        </h2>
+                        <div class="flex gap-4 text-xs font-semibold">
+                            <span class="flex items-center"><i class="w-3 h-3 bg-emerald-500 rounded-full mr-2"></i>猎物
+                                (x)</span>
+                            <span class="flex items-center"><i class="w-3 h-3 bg-rose-500 rounded-full mr-2"></i>捕食者
+                                (y)</span>
+                        </div>
+                    </div>
+                    <div class="h-[350px]">
+                        <canvas id="chart-timeseries"></canvas>
+                    </div>
+                </div>
+
+                <!-- 图表 B: 相图 -->
+                <div class="glass-card rounded-3xl p-6 shadow-xl shadow-slate-200/40">
+                    <h2 class="text-xl font-bold mb-6 flex items-center">
+                        <span class="w-2 h-6 bg-purple-500 rounded-full mr-3"></span>
+                        相图轨道 (Phase Portrait)
+                    </h2>
+                    <div class="h-[350px]">
+                        <canvas id="chart-phase"></canvas>
+                    </div>
+                </div>
+
+                <!-- 图表 C: 生态空间动态 (NEW) -->
+                <div class="glass-card rounded-3xl p-6 shadow-xl shadow-slate-200/40">
+                    <div class="flex justify-between items-center mb-6">
+                        <h2 class="text-xl font-bold flex items-center">
+                            <span class="w-2 h-6 bg-orange-500 rounded-full mr-3"></span>
+                            生态空间动态 (个体演示)
+                        </h2>
+                        <div class="text-xs text-slate-400 italic">每个点代表一个个体，背景代表生存空间</div>
+                    </div>
+                    <div
+                        class="relative w-full h-[400px] bg-slate-900 rounded-2xl overflow-hidden border border-slate-800">
+                        <canvas id="canvas-spatial" class="w-full h-full"></canvas>
+                        <div
+                            class="absolute bottom-4 right-4 flex gap-3 text-[10px] font-mono text-white/50 bg-black/30 backdrop-blur px-3 py-1 rounded-full">
+                            <span>猎物: <span id="spatial-x-count" class="text-emerald-400">0</span></span>
+                            <span>捕食者: <span id="spatial-y-count" class="text-rose-400">0</span></span>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- 页脚 -->
+        <footer class="mt-20 py-8 border-t border-slate-200 text-center text-slate-400">
+            <p class="text-sm tracking-widest uppercase mb-2">Open-source Educational Simulation</p>
+            <p class="text-slate-600 font-bold">Released under MIT License</p>
+        </footer>
+    </div>
+
+    <!-- 逻辑脚本 -->
+    <script>
+        // --- 模型配置 ---
+        let params = {
+            alpha: 1.1,
+            beta: 0.4,
+            delta: 0.1,
+            gamma: 0.4,
+            initX: 10,
+            initY: 5
+        };
+
+        const dt = 0.05; // 仿真步长
+        const maxDataPoints = 300; // 时间序列保留的最大点数
+        let currentTime = 0;
+        let isRunning = true;
+        let animationId;
+
+        // 当前状态
+        let state = {
+            x: params.initX,
+            y: params.initY
+        };
+
+        // 数据存储
+        let history = {
+            t: [],
+            x: [],
+            y: []
+        };
+
+        // --- 初始化图表 ---
+        const ctxTime = document.getElementById('chart-timeseries').getContext('2d');
+        const chartTime = new Chart(ctxTime, {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    {
+                        label: '猎物 (Prey)',
+                        data: [],
+                        borderColor: '#10b981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        tension: 0.4,
+                        fill: true
+                    },
+                    {
+                        label: '捕食者 (Predator)',
+                        data: [],
+                        borderColor: '#f43f5e',
+                        backgroundColor: 'rgba(244, 63, 94, 0.1)',
+                        borderWidth: 3,
+                        pointRadius: 0,
+                        tension: 0.4,
+                        fill: true
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: true, text: '时间 (t)' }, grid: { display: false } },
+                    y: { title: { display: true, text: '种群数量' }, beginAtZero: true }
+                },
+                plugins: { legend: { display: false } },
+                animation: false
+            }
+        });
+
+        const ctxPhase = document.getElementById('chart-phase').getContext('2d');
+        const chartPhase = new Chart(ctxPhase, {
+            type: 'scatter',
+            data: {
+                datasets: [{
+                    label: '运动轨迹',
+                    data: [],
+                    borderColor: '#8b5cf6',
+                    borderWidth: 2,
+                    showLine: true,
+                    pointRadius: 0,
+                    tension: 0.4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: { title: { display: true, text: '猎物数量 (x)' }, beginAtZero: true },
+                    y: { title: { display: true, text: '捕食者数量 (y)' }, beginAtZero: true }
+                },
+                plugins: { legend: { display: false } },
+                animation: false
+            }
+        });
+
+        // --- 空间 Canvas 配置 ---
+        const canvasSpatial = document.getElementById('canvas-spatial');
+        const ctxS = canvasSpatial.getContext('2d');
+        let agents = [];
+
+        function resizeCanvas() {
+            canvasSpatial.width = canvasSpatial.clientWidth;
+            canvasSpatial.height = canvasSpatial.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Agent {
+            constructor(type) {
+                this.type = type; // 'x' or 'y'
+                this.reset();
+            }
+            reset() {
+                this.x = Math.random() * canvasSpatial.width;
+                this.y = Math.random() * canvasSpatial.height;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.size = this.type === 'x' ? 3 : 4;
+                this.color = this.type === 'x' ? '#10b981' : '#f43f5e';
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+
+                // 边界折返
+                if (this.x < 0 || this.x > canvasSpatial.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvasSpatial.height) this.vy *= -1;
+
+                // 限制在画布内
+                this.x = Math.max(0, Math.min(canvasSpatial.width, this.x));
+                this.y = Math.max(0, Math.min(canvasSpatial.height, this.y));
+            }
+            draw() {
+                ctxS.beginPath();
+                ctxS.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctxS.fillStyle = this.color;
+                // 增加一点光晕
+                if (this.type === 'y') {
+                    ctxS.shadowBlur = 10;
+                    ctxS.shadowColor = this.color;
+                }
+                ctxS.fill();
+                ctxS.shadowBlur = 0;
+            }
+        }
+
+        // 同步 Agent 数量
+        function syncAgents() {
+            // 比例缩放：模型里的 1 个单位对应 10 个圆点，防止性能问题
+            const scale = 10;
+            const targetXCount = Math.floor(state.x * scale);
+            const targetYCount = Math.floor(state.y * scale);
+
+            const currentX = agents.filter(a => a.type === 'x');
+            const currentY = agents.filter(a => a.type === 'y');
+
+            // 调整猎物
+            if (currentX.length < targetXCount) {
+                for (let i = 0; i < targetXCount - currentX.length; i++) agents.push(new Agent('x'));
+            } else if (currentX.length > targetXCount) {
+                let toRemove = currentX.length - targetXCount;
+                for (let i = agents.length - 1; i >= 0 && toRemove > 0; i--) {
+                    if (agents[i].type === 'x') {
+                        agents.splice(i, 1);
+                        toRemove--;
+                    }
+                }
+            }
+
+            // 调整捕食者
+            if (currentY.length < targetYCount) {
+                for (let i = 0; i < targetYCount - currentY.length; i++) agents.push(new Agent('y'));
+            } else if (currentY.length > targetYCount) {
+                let toRemove = currentY.length - targetYCount;
+                for (let i = agents.length - 1; i >= 0 && toRemove > 0; i--) {
+                    if (agents[i].type === 'y') {
+                        agents.splice(i, 1);
+                        toRemove--;
+                    }
+                }
+            }
+
+            document.getElementById('spatial-x-count').textContent = targetXCount;
+            document.getElementById('spatial-y-count').textContent = targetYCount;
+        }
+
+        // --- 核心算法: RK4 (四阶龙格-库塔) ---
+        function derivatives(x, y) {
+            const dx = params.alpha * x - params.beta * x * y;
+            const dy = params.delta * x * y - params.gamma * y;
+            return { dx, dy };
+        }
+
+        function step() {
+            const x = state.x;
+            const y = state.y;
+
+            // k1
+            const k1 = derivatives(x, y);
+            // k2
+            const k2 = derivatives(x + 0.5 * dt * k1.dx, y + 0.5 * dt * k1.dy);
+            // k3
+            const k3 = derivatives(x + 0.5 * dt * k2.dx, y + 0.5 * dt * k2.dy);
+            // k4
+            const k4 = derivatives(x + dt * k3.dx, y + dt * k3.dy);
+
+            state.x += (dt / 6) * (k1.dx + 2 * k2.dx + 2 * k3.dx + k4.dx);
+            state.y += (dt / 6) * (k1.dy + 2 * k2.dy + 2 * k3.dy + k4.dy);
+            currentTime += dt;
+
+            // 数值防崩溃处理
+            if (isNaN(state.x) || state.x < 0) state.x = 0;
+            if (isNaN(state.y) || state.y < 0) state.y = 0;
+
+            updateHistory();
+        }
+
+        function updateHistory() {
+            history.t.push(currentTime.toFixed(1));
+            history.x.push(state.x);
+            history.y.push(state.y);
+
+            // 限制点数以提高性能
+            if (history.t.length > maxDataPoints) {
+                history.t.shift();
+                history.x.shift();
+                history.y.shift();
+            }
+
+            // 更新图表数据
+            chartTime.data.labels = history.t;
+            chartTime.data.datasets[0].data = history.x;
+            chartTime.data.datasets[1].data = history.y;
+            chartTime.update('none'); // 'none' 禁用内部过渡动画提升性能
+
+            // 相图轨道
+            chartPhase.data.datasets[0].data = history.x.map((x, i) => ({ x: x, y: history.y[i] }));
+            chartPhase.update('none');
+
+            // 同步 Agent
+            syncAgents();
+        }
+
+        // --- 循环控制 ---
+        function loop() {
+            if (isRunning) {
+                step();
+            }
+
+            // 渲染空间动态
+            ctxS.clearRect(0, 0, canvasSpatial.width, canvasSpatial.height);
+            // 绘制一点背景装饰（如网格等，可选）
+            agents.forEach(agent => {
+                agent.update();
+                agent.draw();
+            });
+
+            animationId = requestAnimationFrame(loop);
+        }
+
+        // --- 交互处理 ---
+        function reset() {
+            state.x = params.initX;
+            state.y = params.initY;
+            currentTime = 0;
+            history.t = [];
+            history.x = [];
+            history.y = [];
+            agents = []; // 清空个体
+            chartTime.data.labels = [];
+            chartTime.data.datasets[0].data = [];
+            chartTime.data.datasets[1].data = [];
+            chartPhase.data.datasets[0].data = [];
+            chartTime.update();
+            chartPhase.update();
+        }
+
+        const ids = ['alpha', 'beta', 'delta', 'gamma'];
+        ids.forEach(id => {
+            const el = document.getElementById(id);
+            el.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                params[id] = val;
+                document.getElementById(`${id}-val`).textContent = val;
+            });
+        });
+
+        document.getElementById('init-x').addEventListener('change', (e) => {
+            params.initX = parseFloat(e.target.value);
+            reset();
+        });
+        document.getElementById('init-y').addEventListener('change', (e) => {
+            params.initY = parseFloat(e.target.value);
+            reset();
+        });
+
+        document.getElementById('btn-toggle').addEventListener('click', (e) => {
+            isRunning = !isRunning;
+            e.target.textContent = isRunning ? '暂停' : '开始';
+            e.target.classList.toggle('bg-emerald-600', !isRunning);
+            e.target.classList.toggle('bg-slate-900', isRunning);
+        });
+
+        document.getElementById('btn-reset').addEventListener('click', reset);
+
+        // 启动
+        loop();
+    </script>
+</body>
+
+</html>
